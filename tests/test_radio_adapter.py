@@ -32,3 +32,20 @@ def test_scoring_matches_ids_not_row_order(tmp_path):
     pd.DataFrame({"point_id": ["b", "a"], "observed_dbm": [4., 2.]}).to_csv(tmp_path / "t.csv", index=False)
     result = score_predictions(tmp_path / "p.csv", tmp_path / "t.csv")
     assert result.MAE_dB.iloc[0] == result.RMSE_dB.iloc[0] == 1.
+
+@pytest.mark.parametrize("blank", [None, "   "])
+def test_missing_band_rejected(tmp_path, blank):
+    create_fixture(tmp_path)
+    points = pd.read_csv(tmp_path / "points.csv")
+    points.loc[1, "band"] = blank
+    points.to_csv(tmp_path / "points.csv", index=False)
+    with pytest.raises(ValueError, match="band"):
+        load_dataset(tmp_path)
+
+
+@pytest.mark.parametrize("ids", [[], [""], ["  "]])
+def test_scoring_rejects_empty_or_blank_ids(tmp_path, ids):
+    pd.DataFrame({"point_id": ids, "model": [1.] * len(ids)}).to_csv(tmp_path / "p.csv", index=False)
+    pd.DataFrame({"point_id": ids, "observed_dbm": [1.] * len(ids)}).to_csv(tmp_path / "t.csv", index=False)
+    with pytest.raises(ValueError, match="nonempty"):
+        score_predictions(tmp_path / "p.csv", tmp_path / "t.csv")
