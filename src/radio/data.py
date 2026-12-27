@@ -12,11 +12,11 @@ def load_dataset(directory):
     required = {"point_id", "x", "y", "z", "band", "role", "observed_dbm"}
     if required - set(p):
         raise ValueError(f"Missing columns: {sorted(required - set(p))}")
-    if p.point_id.isna().any() or p.point_id.duplicated().any():
+    if p.point_id.isna().any() or p.point_id.str.strip().eq("").any() or p.point_id.duplicated().any():
         raise ValueError("point_id must be nonempty and unique")
     if not np.isfinite(p[["x", "y", "z"]].to_numpy(float)).all():
         raise ValueError("Coordinates must be finite local metric coordinates")
-    if p.band.nunique() != 1 or p.band.iloc[0] not in ("n41", "n79"):
+    if p.band.isna().any() or p.band.nunique() != 1 or p.band.iloc[0] not in ("n41", "n79"):
         raise ValueError("Use one n41 or n79 band per dataset")
     if not set(p.role) <= {"train", "query"}:
         raise ValueError("role must be train or query")
@@ -51,6 +51,9 @@ def load_dataset(directory):
 def score_predictions(predictions, truth):
     p = pd.read_csv(predictions, dtype={"point_id": str})
     t = pd.read_csv(truth, dtype={"point_id": str})
+    for frame in (p, t):
+        if frame.empty or frame.point_id.isna().any() or frame.point_id.str.strip().eq("").any():
+            raise ValueError("Scoring requires nonempty point IDs and rows")
     if p.point_id.duplicated().any() or t.point_id.duplicated().any():
         raise ValueError("Duplicate scoring IDs")
     if set(p.point_id) != set(t.point_id):
